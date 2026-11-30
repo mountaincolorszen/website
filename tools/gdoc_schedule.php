@@ -419,8 +419,10 @@ function gdoc_schedule_paragraph($element, $doc, $as)
 
 	if (in_array($look['align'], array('center', 'right', 'justify'))) $css[] = 'text-align:' . $look['align'];
 	if ($look['lh'] > 0) $css[] = 'line-height:' . $look['lh'];
-	if ($look['pt'] > 0) $css[] = 'padding-top:' . $em($look['pt']);
-	if ($look['pb'] > 0) $css[] = 'padding-bottom:' . $em($look['pb']);
+	// space before and after: as in Google Docs, the bigger of two neighbouring
+	// spaces wins rather than both adding up, which is how CSS margins behave
+	if ($look['pt'] > 0) $css[] = 'margin-top:' . $em($look['pt']);
+	if ($look['pb'] > 0) $css[] = 'margin-bottom:' . $em($look['pb']);
 	if ($as == 'p' && $look['ml'] > 0) $css[] = 'margin-left:' . $em($look['ml']);
 	if ($look['ti'] != 0) $css[] = 'text-indent:' . $em($look['ti']);
 
