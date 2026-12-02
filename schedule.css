@@ -25,7 +25,7 @@ a {
 }
 
 a:visited {
-	color: pink;
+	color: cyan;
 	text-decoration-color: orange;
 	font-weight:bold;
 }
