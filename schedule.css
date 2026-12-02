@@ -16,6 +16,7 @@ body {
 
 ::selection {
 	color: blue;
+	background:green;
 }
 
 a {
