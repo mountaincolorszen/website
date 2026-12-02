@@ -7,12 +7,14 @@
 * this file: GitHub Pages only serves the finished HTML.
 *
 * What you see in the doc is what you get, with no guessing:
-*   - every line, blank line and space, as typed
+*   - every line and space as typed: each line break (Enter or Shift+Enter)
+*     starts a new line, and two line breaks in a row make one blank line
 *   - bold, italic, underline, strike-through, only where the doc has them
 *   - text colour, highlight colour, text size (relative to the doc's normal size)
-*   - links, alignment, line spacing, space before/after paragraphs, indents
+*   - links, alignment, indents
 *   - bulleted and numbered lists, tables (with their borders), horizontal lines
-* Not copied: the font itself (the site's font is used) and pictures.
+* Not copied: the font itself (the site's font is used), pictures, and the doc's
+* line spacing and paragraph spacing settings (the site's own spacing is used).
 */
 
 
@@ -405,6 +407,13 @@ function gdoc_schedule_blocks($node, $doc, &$blocks)
 
 /**
 * One paragraph (or list item, with $as = 'li').
+*
+* Spacing follows one simple rule, whatever the doc's settings say:
+*   every line break (Enter or Shift+Enter) starts a new line,
+*   and two line breaks in a row make one blank line.
+* So the doc's "space before/after paragraph" and line-spacing settings are
+* ignored: they're invisible to whoever is typing, and the site's own line
+* spacing is used everywhere instead.
 */
 function gdoc_schedule_paragraph($element, $doc, $as)
 {
@@ -413,31 +422,54 @@ function gdoc_schedule_paragraph($element, $doc, $as)
 	$runs = array();
 	gdoc_schedule_runs($element, $doc, $look, '', $runs);
 
-	// the paragraph's own layout: alignment, line spacing, space around it, indent
+	// kept from the paragraph: alignment and indent only
 	$css = array();
 	$em = function ($pt) use ($doc) { return round($pt / $doc['base'], 3) . 'em'; };
 
 	if (in_array($look['align'], array('center', 'right', 'justify'))) $css[] = 'text-align:' . $look['align'];
-	if ($look['lh'] > 0) $css[] = 'line-height:' . $look['lh'];
-	// space before and after: as in Google Docs, the bigger of two neighbouring
-	// spaces wins rather than both adding up, which is how CSS margins behave
-	if ($look['pt'] > 0) $css[] = 'margin-top:' . $em($look['pt']);
-	if ($look['pb'] > 0) $css[] = 'margin-bottom:' . $em($look['pb']);
 	if ($as == 'p' && $look['ml'] > 0) $css[] = 'margin-left:' . $em($look['ml']);
-	if ($look['ti'] != 0) $css[] = 'text-indent:' . $em($look['ti']);
 
 	$attr = $css ? " style='" . implode(';', $css) . "'" : '';
 
-	// a line with nothing on it is a blank line, kept as one
-	$visible = '';
-	foreach ($runs as $run) if ($run !== 'br') $visible .= $run['text'];
-
-	if (trim(str_replace("\xC2\xA0", ' ', $visible)) === '' && !in_array('br', $runs, true))
+	// split the paragraph at its line breaks: one line each
+	$lines = array(array());
+	foreach ($runs as $run)
 	{
-		return ($as == 'li') ? "<li$attr><br></li>" : "<p class='gs-blank'><br></p>";
+		if ($run === 'br') $lines[] = array();
+		else $lines[count($lines) - 1][] = $run;
 	}
 
-	return "<$as$attr>" . gdoc_schedule_write($runs, $doc) . "</$as>";
+	if ($as == 'li')
+	{
+		// a list item stays one item; its line breaks stay inside it
+		$parts = array();
+		foreach ($lines as $line) $parts[] = gdoc_schedule_is_blank($line) ? '' : gdoc_schedule_write($line, $doc);
+
+		return "<li$attr>" . (implode('<br>', $parts) === '' ? '<br>' : implode('<br>', $parts)) . (end($parts) === '' && count($parts) > 1 ? '<br>' : '') . '</li>';
+	}
+
+	$out = array();
+
+	foreach ($lines as $line)
+	{
+		$out[] = gdoc_schedule_is_blank($line)
+			? "<p class='gs-blank'><br></p>"
+			: "<p$attr>" . gdoc_schedule_write($line, $doc) . '</p>';
+	}
+
+	return implode("\n", $out);
+}
+
+
+/**
+* True when a line has nothing visible on it.
+*/
+function gdoc_schedule_is_blank($line)
+{
+	$text = '';
+	foreach ($line as $run) $text .= $run['text'];
+
+	return trim(str_replace("\xC2\xA0", ' ', $text)) === '';
 }
 
 
