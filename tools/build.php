@@ -12,6 +12,9 @@
 *     <!-- schedule:end -->
 *
 * If Google can't be reached, the page keeps the schedule that is live now.
+*
+* The site is published whenever anything in it differs from what's live,
+* checked by a fingerprint of every file, so no change can get stranded.
 */
 
 require __DIR__ . '/gdoc_schedule.php';
@@ -56,6 +59,7 @@ else
 
 $changed = false;
 $pages = 0;
+$missing = false;   // true if a page would go out without any schedule
 
 foreach (build_html_files($out) as $file)
 {
@@ -72,22 +76,51 @@ foreach (build_html_files($out) as $file)
 	elseif ($now !== false) $block = $now;
 	else $block = false;
 
+	if ($block === false) $missing = true;
+
 	if ($block !== false)
 	{
 		$page = substr($page, 0, $a + strlen($start)) . "\n" . trim($block) . "\n" . substr($page, $b);
 		file_put_contents($file, $page);
 	}
 
-	// publish only when there's a new schedule that differs from what's live
-	// (never when Google failed: that could replace a good live schedule)
-	if ($fresh !== false && ($now === false || build_same($fresh, $now) === false)) $changed = true;
-
 	echo $path . ': ' . (($fresh !== false) ? 'schedule updated from the doc' : 'kept the current schedule') . "\n";
 }
 
 if ($pages == 0) build_warning('No page has the <!-- schedule:start --> and <!-- schedule:end --> lines, so the schedule is not shown anywhere.');
 
-// changes to the site itself (a push) are always published
+
+// ------------------------------------------------- publish only if anything differs from what's live
+
+// A fingerprint of the whole built site (every file and its contents) is
+// published with it. Each run compares the new fingerprint with the live one,
+// so any change at all (the schedule, a page, the CSS, a picture) goes out,
+// even if the run that should have published it was cancelled or failed.
+$fingerprint = build_fingerprint($out);
+file_put_contents($out . '/build-fingerprint.txt', $fingerprint . "\n");
+
+$live_fingerprint = ($live != '') ? build_live_fingerprint($live . '/build-fingerprint.txt') : false;
+
+if ($live_fingerprint === false)
+{
+	echo "Could not read what's live, so publishing to be safe.\n";
+	$changed = true;
+}
+elseif ($live_fingerprint !== $fingerprint)
+{
+	echo "The built site differs from what's live.\n";
+	$changed = true;
+}
+
+// never let a timed run replace a good live schedule with the placeholder
+// (that only happens if Google and the live site are both unreachable)
+if ($missing && !$force)
+{
+	build_warning('Could not get the schedule from Google or from the live site, so nothing was published this time.');
+	$changed = false;
+}
+
+// a push (a change to the site's files) is always published
 if ($force) $changed = true;
 
 echo ($changed ? 'Publishing the site.' : 'Nothing has changed: not publishing.') . "\n";
@@ -130,6 +163,47 @@ function build_live_block($url, $start, $end)
 	if ($b === false) return false;
 
 	return trim(substr($got['body'], $a + strlen($start), $b - $a - strlen($start)));
+}
+
+
+/**
+* One fingerprint for every file in the built site, names and contents.
+*/
+function build_fingerprint($dir)
+{
+	$files = array();
+	$items = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS));
+
+	foreach ($items as $item)
+	{
+		if (!$item->isFile()) continue;
+
+		$path = substr($item->getPathname(), strlen($dir) + 1);
+		if ($path == 'build-fingerprint.txt') continue;
+
+		$files[$path] = hash_file('sha256', $item->getPathname());
+	}
+
+	ksort($files);
+
+	$list = '';
+	foreach ($files as $path => $hash) $list .= $path . ' ' . $hash . "\n";
+
+	return hash('sha256', $list);
+}
+
+
+/**
+* The fingerprint of the site that's live now, or false if it can't be read.
+*/
+function build_live_fingerprint($url)
+{
+	$got = gdoc_schedule_curl($url . '?t=' . time(), '');
+	if ($got['body'] === false || $got['code'] != 200) return false;
+
+	$found = trim($got['body']);
+
+	return preg_match('/^[0-9a-f]{64}$/', $found) ? $found : false;
 }
 
 
