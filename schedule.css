@@ -72,7 +72,7 @@ table:not(.gs-table) {
    These rules only make sure the site doesn't add anything of its own. */
 
 .time {
-	margin-top: 0rem;
+	margin-top: 1rem;
 	margin-bottom: 4rem;
 }
 
