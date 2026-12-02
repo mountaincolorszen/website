@@ -18,9 +18,16 @@ body {
 	color: blue;
 }
 
+a {
+	color: green;
+	text-decoration-color: blue;
+	font-weight:bold;
+}
+
 a:visited {
-	color: forestgreen;
-	text-decoration-color: hotpink;
+	color: pink;
+	text-decoration-color: orange;
+	font-weight:bold;
 }
 
 img { border-radius: 5px; }
