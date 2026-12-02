@@ -19,7 +19,7 @@ body {
 }
 
 a {
-	color: green;
+	color: orange;
 	text-decoration-color: blue;
 	font-weight:bold;
 }
@@ -28,6 +28,12 @@ a:visited {
 	color: cyan;
 	text-decoration-color: orange;
 	font-weight:bold;
+}
+
+a:hover {
+	color: purple;
+	text-decoration-color: blue;
+	font-weight:italic;
 }
 
 img { border-radius: 5px; }
