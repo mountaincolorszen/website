@@ -31,7 +31,7 @@ a:visited {
 }
 
 a:hover {
-	color: purple;
+	color: RebeccaPurple;
 	text-decoration-color: blue;
 	font-weight:italic;
 }
@@ -92,7 +92,7 @@ table:not(.gs-table) {
 .gdoc { max-width: 600px; }
 
 /* each line of the doc, with its spaces kept */
-.gdoc p { font-size:1rem; margin: 0; padding: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-weight: normal; }
+.gdoc p { font-size:1.1rem; margin: 0; padding: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-weight: normal; }
 
 /* bold, italic etc. only where the doc has them */
 .gdoc strong { font-weight: bold; }
