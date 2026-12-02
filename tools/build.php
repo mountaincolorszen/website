@@ -11,7 +11,8 @@
 *     <!-- schedule:start -->
 *     <!-- schedule:end -->
 *
-* If Google can't be reached, the page keeps the schedule that is live now.
+* If the doc can't be downloaded, nothing is published and the live site stays as
+* it is until a later run succeeds. Nothing is ever copied back from the live site.
 *
 * The site is published whenever anything in it differs from what's live,
 * checked by a fingerprint of every file, so no change can get stranded.
@@ -51,7 +52,7 @@ else
 	$source = defined('SCHEDULE_EXPORT_URL') ? SCHEDULE_EXPORT_URL : 'https://docs.google.com/document/d/' . $id . '/export?format=';
 	$fresh = gdoc_schedule_build($source);
 
-	if ($fresh === false) build_warning('Could not get the schedule from Google, so the site keeps the one it has now. ' . gdoc_schedule_problem());
+	if ($fresh === false) build_warning('Could not get the schedule from Google, so nothing was published this time; the site stays as it is and the next run tries again. ' . gdoc_schedule_problem());
 }
 
 
@@ -59,7 +60,6 @@ else
 
 $changed = false;
 $pages = 0;
-$missing = false;   // true if a page would go out without any schedule
 
 foreach (build_html_files($out) as $file)
 {
@@ -70,21 +70,23 @@ foreach (build_html_files($out) as $file)
 
 	$pages++;
 	$path = substr($file, strlen($out) + 1);
-	$now = ($live != '') ? build_live_block($live . '/' . $path, $start, $end) : false;
-
-	if ($fresh !== false) $block = $fresh;
-	elseif ($now !== false) $block = $now;
-	else $block = false;
-
-	if ($block === false) $missing = true;
-
-	if ($block !== false)
+	// the schedule only ever comes from the doc itself, never from the live site
+	// (a copy read back from the live site can be an old cached one)
+	if ($fresh !== false)
 	{
-		$page = substr($page, 0, $a + strlen($start)) . "\n" . trim($block) . "\n" . substr($page, $b);
+		$page = substr($page, 0, $a + strlen($start)) . "\n" . trim($fresh) . "\n" . substr($page, $b);
 		file_put_contents($file, $page);
+		echo $path . ": schedule put in from the doc\n";
 	}
+}
 
-	echo $path . ': ' . (($fresh !== false) ? 'schedule updated from the doc' : 'kept the current schedule') . "\n";
+// give each page's own stylesheets a version stamp (schedule.css?v=1a2b3c4d),
+// so a page always loads the stylesheet it was built with, never an older copy
+foreach (build_html_files($out) as $file)
+{
+	$page = file_get_contents($file);
+	$stamped = build_stamp_css($page, dirname($file));
+	if ($stamped !== $page) file_put_contents($file, $stamped);
 }
 
 if ($pages == 0) build_warning('No page has the <!-- schedule:start --> and <!-- schedule:end --> lines, so the schedule is not shown anywhere.');
@@ -112,16 +114,12 @@ elseif ($live_fingerprint !== $fingerprint)
 	$changed = true;
 }
 
-// never let a timed run replace a good live schedule with the placeholder
-// (that only happens if Google and the live site are both unreachable)
-if ($missing && !$force)
-{
-	build_warning('Could not get the schedule from Google or from the live site, so nothing was published this time.');
-	$changed = false;
-}
-
 // a push (a change to the site's files) is always published
 if ($force) $changed = true;
+
+// without the doc there's no schedule to publish, so publish nothing at all
+// (the live site stays exactly as it is, and the next run tries again)
+if ($fresh === false) $changed = false;
 
 echo ($changed ? 'Publishing the site.' : 'Nothing has changed: not publishing.') . "\n";
 
@@ -150,19 +148,20 @@ function build_warning($message)
 
 
 /**
-* Returns the schedule currently between the markers on the live page,
-* or false if the live page can't be read.
+* Adds ?v=<first 8 characters of the file's fingerprint> to links to the site's
+* own .css files. Links to other sites are left alone.
 */
-function build_live_block($url, $start, $end)
+function build_stamp_css($page, $dir)
 {
-	$got = gdoc_schedule_curl($url . '?t=' . time(), '');
-	if ($got['body'] === false || $got['code'] != 200) return false;
+	return preg_replace_callback('~(<link\b[^>]*\bhref\s*=\s*)(["\'])([^"\'?#]+\.css)(?:\?[^"\']*)?\2~i', function ($m) use ($dir)
+	{
+		if (preg_match('~^(https?:)?//~i', $m[3])) return $m[0];
 
-	$a = strpos($got['body'], $start);
-	$b = ($a === false) ? false : strpos($got['body'], $end, $a);
-	if ($b === false) return false;
+		$path = $dir . '/' . ltrim($m[3], '/');
+		if (!is_file($path)) return $m[0];
 
-	return trim(substr($got['body'], $a + strlen($start), $b - $a - strlen($start)));
+		return $m[1] . $m[2] . $m[3] . '?v=' . substr(hash_file('sha256', $path), 0, 8) . $m[2];
+	}, $page);
 }
 
 
