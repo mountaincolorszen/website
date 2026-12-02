@@ -31,6 +31,8 @@
 		transition:1s;
 		margin-top:2rem;
 		color:pink;
+		animation: pulse-glow 1.5s infinite ease-in-out;
+
 	}
 	.year-end:hover{
 		background:orange;
@@ -52,6 +54,18 @@
 	/* bottom of the page */
 	footer p { margin: 0 0 1.2em; }
 	/*.social-instagram { width: 50%; margin: 0 auto; }*/
+
+	@keyframes pulse-glow {
+	  0%, 100% {
+	    background-color: #0066cc;
+	    box-shadow: 0 0 5px rgba(0, 102, 204, 0.4);
+	  }
+	  50% {
+	    background-color: #3399ff;
+	    box-shadow: 0 0 20px rgba(51, 153, 255, 0.9);
+	  }
+	}
+
 </style>
 </head>
 <body>
